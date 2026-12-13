@@ -1,6 +1,7 @@
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, radius } from "@/theme";
+import { klikCepat } from "@/lib/kunciklik";
 
 type Props = {
   value: number;
@@ -20,7 +21,7 @@ export default function Stepper({ value, onChange, min = 1, max = Number.POSITIV
       <Pressable
         style={[styles.tombol, !bisaKurang && styles.mati]}
         disabled={!bisaKurang}
-        onPress={() => onChange(value - 1)}
+        onPress={klikCepat(() => onChange(value - 1))}
         hitSlop={6}
       >
         <Ionicons name="remove" size={20} color={colors.white} />
@@ -29,7 +30,7 @@ export default function Stepper({ value, onChange, min = 1, max = Number.POSITIV
       <Pressable
         style={[styles.tombol, !bisaTambah && styles.mati]}
         disabled={!bisaTambah}
-        onPress={() => onChange(value + 1)}
+        onPress={klikCepat(() => onChange(value + 1))}
         hitSlop={6}
       >
         <Ionicons name="add" size={20} color={colors.white} />

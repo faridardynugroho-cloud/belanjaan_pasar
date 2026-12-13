@@ -6,20 +6,6 @@ import type {
 } from "@/types/katalogapi";
 import type { Produk } from "@/types/produk";
 
-/**
- * Pemetaan respons API katalog -> tipe `Produk` yang dipakai UI.
- * Murni fungsi (tanpa fetch / AsyncStorage) supaya gampang dites.
- *
- * Keputusan pemetaan:
- * - `id`        = market_product_id (harga dan stok menempel di sini, bukan di product_id).
- * - `harga`     = final_price; `hargaCoret` = original_price, hanya bila lebih besar dari harga.
- * - `toko`      = nama pasar dari API.
- * - `tag`       = [String(category_id)] (+ "promo" bila ada diskon). Chip kategori dibuat dari
- *                 /catalog/categories dengan id yang sama lewat `petaKategori`.
- * - `varian`, `pilihanJumlah`, `ringkas` sengaja kosong: API belum punya data itu, dan UI
- *   sudah punya nilai bawaan (lihat PILIHAN_JUMLAH_BAWAAN dan fallback varian di kartuproduk).
- */
-
 // Produk dari API = Produk + info tambahan yang belum punya tempat di tipe Produk.
 export type ProdukKatalog = Produk & {
   idPasar: number;
@@ -62,7 +48,9 @@ export function petaProduk(api: ProdukApi): ProdukKatalog {
     nama: api.name,
     harga,
     hargaCoret: adaPromo ? coret : undefined,
-    persenDiskon: adaPromo ? (angka(api.discount_percent) ?? undefined) : undefined,
+    persenDiskon: adaPromo
+      ? (angka(api.discount_percent) ?? undefined)
+      : undefined,
     satuan: api.unit || undefined,
     toko: api.market.name,
     gambar: api.image_url ? { uri: api.image_url } : undefined,

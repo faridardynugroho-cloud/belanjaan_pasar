@@ -69,7 +69,7 @@ export const TEKS = {
     klaim: {
       judul: "Klaim Harian",
       deskripsi: (mulai: string, selesai: string) =>
-        `Buka aplikasi tiap subuh (${mulai} - ${selesai} WIB) untuk kumpulkan bonus poin belanja`,
+        `Buka aplikasi setiap hari untuk kumpulkan bonus poin anda`,
       hari: (n: number) => `Hari ${n}`,
       tambahPoin: (n: number) => `+${n} Poin`,
       hariIni: "Hari Ini!",
