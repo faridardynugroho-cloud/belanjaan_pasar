@@ -9,14 +9,14 @@ import TabVoucher, { IdTabVoucher } from "@/components/voucher/tabvoucher";
 import { usePoin } from "@/context/poin";
 import { useVoucher } from "@/context/voucher";
 import { TEKS } from "@/data/teks";
-import { KATALOG_VOUCHER, TINGKAT_MEMBER } from "@/data/voucher";
+import { TINGKAT_MEMBER } from "@/data/voucher";
 import { useSekarang } from "@/hooks/usesekarang";
 import { colors, spacing } from "@/theme";
 import { StatusMilik, Voucher, VoucherMilik } from "@/types/voucher";
 import { formatRibuan } from "@/utils/angka";
 import { statusMilik, sudahKedaluwarsa } from "@/utils/voucher";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { popup } from "@/components/ui/popup";
 import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,22 +29,33 @@ export default function VoucherScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { total, memuat: memuatPoin } = usePoin();
-  const { milik, memuat: memuatVoucher, tukar } = useVoucher();
+  const {
+    milik,
+    katalog: semuaKatalog,
+    memuat: memuatVoucher,
+    tukar,
+    muatUlang,
+  } = useVoucher();
   const [tab, setTab] = useState<IdTabVoucher>("tukar");
   const [filter, setFilter] = useState<StatusMilik>("aktif");
   const [menukarId, setMenukarId] = useState<string | null>(null);
   // Waktu yang diperbarui berkala (bukan Date.now() saat render), agar status kedaluwarsa ikut berubah
   const sekarang = useSekarang(30_000);
+  // Ambil data terbaru setiap layar dibuka (admin bisa menambah voucher kapan saja)
+  useEffect(() => {
+    void muatUlang().catch(() => {});
+  }, [muatUlang]);
 
   // Voucher milik pengguna + statusnya (dapat digunakan / terpakai / kedaluwarsa)
-  const itemMilik = useMemo<ItemMilik[]>(() => {
-    return milik.flatMap((m) => {
-      const voucher = KATALOG_VOUCHER.find((v) => v.id === m.voucherId);
-      return voucher
-        ? [{ milik: m, voucher, status: statusMilik(m, voucher, sekarang) }]
-        : [];
-    });
-  }, [milik, sekarang]);
+  const itemMilik = useMemo<ItemMilik[]>(
+    () =>
+      milik.map((m) => ({
+        milik: m,
+        voucher: m.voucher,
+        status: statusMilik(m, m.voucher, sekarang),
+      })),
+    [milik, sekarang],
+  );
 
   const jumlah = useMemo(() => {
     const hitung: Record<StatusMilik, number> = {
@@ -56,10 +67,9 @@ export default function VoucherScreen() {
     return hitung;
   }, [itemMilik]);
 
-  // Voucher yang tanggal berlakunya sudah lewat hilang dari daftar tukar
   const katalog = useMemo(
-    () => KATALOG_VOUCHER.filter((v) => !sudahKedaluwarsa(v, sekarang)),
-    [sekarang],
+    () => semuaKatalog.filter((v) => !sudahKedaluwarsa(v, sekarang)),
+    [semuaKatalog, sekarang],
   );
 
   const dataMilik = useMemo(
@@ -87,6 +97,12 @@ export default function VoucherScreen() {
         popup.alert(g.judul, g.pesan);
       } else if (hasil === "kedaluwarsa") {
         popup.alert(T.gagal.kedaluwarsa.judul, T.gagal.kedaluwarsa.pesan);
+      } else if (hasil === "habis") {
+        popup.alert(T.gagal.habis.judul, T.gagal.habis.pesan);
+      } else if (hasil === "batas") {
+        popup.alert(T.gagal.batas.judul, T.gagal.batas.pesan);
+      } else {
+        popup.alert(T.gagal.umum.judul, T.gagal.umum.pesan);
       }
     } catch {
       popup.alert(T.gagal.umum.judul, T.gagal.umum.pesan);

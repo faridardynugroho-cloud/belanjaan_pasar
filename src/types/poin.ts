@@ -1,10 +1,3 @@
-// Yang disimpan (nanti datang dari backend)
-export type StatusPoin = {
-  total: number;                          // total poin milik pengguna
-  hariTerklaim: number;                   // jumlah hari yang sudah diklaim pada siklus berjalan (0..7)
-  tanggalKlaimTerakhir: string | null;    // "YYYY-MM-DD" (WIB), null = belum pernah klaim
-};
-
 export type HadiahHarian = {
   hari: number;           // 1..7
   poin: number;
@@ -14,20 +7,27 @@ export type HadiahHarian = {
 
 export type StatusHari =
   | "terklaim"
-  | "siap"        // hari ini & jam klaim sedang buka
-  | "menunggu"    // hari ini, tapi jam klaim belum dibuka
-  | "terlewat"    // hari ini, jam klaim sudah lewat
+  | "siap"        // hari ini, belum diklaim
+  | "menunggu"    // tidak dipakai lagi (klaim bebas jam), dibiarkan agar komponen HariKlaim tidak berubah
+  | "terlewat"    // hari yang sudah lewat tanpa klaim, tidak bisa diklaim lagi
   | "besok"
   | "terkunci";
 
-export type FaseKlaim = "bisa" | "sudah" | "sebelum" | "terlewat";
+export type FaseKlaim = "bisa" | "sudah";
 
-export type JenisHitungMundur = "sisa" | "dibuka" | "berikutnya";
+// Satu hari dalam siklus 7 hari berjalan, lengkap dengan statusnya dari server
+export type HariSiklus = HadiahHarian & {
+  tanggal: string;        // "YYYY-MM-DD" (WIB)
+  status: StatusHari;
+};
 
-export type RingkasanKlaim = {
-  terklaim: number;                 // hari terklaim pada siklus aktif (sudah memperhitungkan reset)
-  fase: FaseKlaim;
-  hariKlaim: number | null;         // hari ke berapa yang diklaim hari ini (null = sudah diklaim)
-  hariBesok: number | null;
-  hitungMundur: { jenis: JenisHitungMundur; menit: number };
+// Keadaan poin dari server
+export type StatusPoin = {
+  total: number;                          // total poin milik pengguna
+  hariIni: number;                        // hari ke berapa pada siklus saat ini (1..7)
+  hariBesok: number;
+  fase: FaseKlaim;                        // bisa = hari ini belum diklaim
+  hariTerklaim: number;                   // jumlah hari yang sudah diklaim pada siklus berjalan
+  tanggalKlaimTerakhir: string | null;    // "YYYY-MM-DD" (WIB), null = belum pernah klaim
+  hari: HariSiklus[];                     // 7 hari siklus berjalan
 };

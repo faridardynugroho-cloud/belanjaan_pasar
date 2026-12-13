@@ -7,19 +7,27 @@ import { HARI_SIKLUS } from "@/data/poin";
 import { TEKS } from "@/data/teks";
 import { useSekarang } from "@/hooks/usesekarang";
 import { colors, spacing } from "@/theme";
-import { ringkasKlaim } from "@/utils/poin";
+import { menitWIB, tanggalWIB } from "@/utils/waktu";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { popup } from "@/components/ui/popup";
 
 export default function PoinScreen() {
   const router = useRouter();
-  const { status, total, memuat, klaim } = usePoin();
+  const { status, total, memuat, klaim, muatUlang } = usePoin();
   const sekarang = useSekarang();
   const [mengklaim, setMengklaim] = useState(false);
 
-  const ringkasan = ringkasKlaim(status, sekarang);
+  // Ambil data terbaru saat layar dibuka, dan lagi saat ganti hari (tengah malam WIB)
+  const hariWIB = tanggalWIB(sekarang);
+  useEffect(() => {
+    void muatUlang().catch(() => {});
+  }, [hariWIB, muatUlang]);
+
+  // Menit sampai klaim berikutnya terbuka (tengah malam WIB); hanya saat hari ini sudah diklaim
+  const menitBerikutnya =
+    status.fase === "sudah" ? Math.max(0, 24 * 60 - menitWIB(sekarang)) : null;
 
   const segera = () =>
     popup.alert(TEKS.poin.segera.judul, TEKS.poin.segera.pesan);
@@ -58,7 +66,8 @@ export default function PoinScreen() {
             onPressRiwayat={segera}
           />
           <KlaimHarian
-            ringkasan={ringkasan}
+            status={status}
+            menitBerikutnya={menitBerikutnya}
             mengklaim={mengklaim}
             onKlaim={onKlaim}
           />

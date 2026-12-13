@@ -1,46 +1,85 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { VoucherMilik } from "@/types/voucher";
+import { ambilJson, kirimJson } from "@/services/api";
+import { Voucher, VoucherMilik } from "@/types/voucher";
+import { formatRibuan } from "@/utils/angka";
 
 /**
- * Kontrak akses data voucher milik pengguna (pola sama dengan alamat dan poin).
- * Saat backend siap: buat implementasi API lalu ganti `voucherRepository` di baris paling bawah.
- * Catatan: pengecekan poin cukup dan penukaran harus dilakukan di server.
+ * Katalog "Tukar Poin" dan voucher milik pengguna, semuanya dari server.
+ * Pengecekan poin cukup, kuota, dan masa berlaku dilakukan backend saat menukar.
  */
 export interface VoucherRepository {
-  ambil(): Promise<VoucherMilik[]>;
-  simpan(daftar: VoucherMilik[]): Promise<void>;
+  ambilKatalog(): Promise<Voucher[]>;
+  ambilMilik(): Promise<VoucherMilik[]>;
+  tukar(voucherId: string): Promise<{ milik: VoucherMilik; totalPoin: number }>;
 }
 
-const KUNCI = "belanjaan_pasar:voucher_milik:v1";
+// Bentuk data dari backend (VoucherResource dan UserVoucherResource)
+type VoucherApi = {
+  voucher_id: number;
+  name: string;
+  description: string | null;
+  applies_to: "subtotal" | "delivery_fee";
+  min_purchase: number;
+  points_cost: number | null;
+  valid_until: string; // "YYYY-MM-DD" (WIB)
+  quota_left: number | null;
+  limit_reached?: boolean;
+};
 
-function valid(x: unknown): x is VoucherMilik {
-  if (!x || typeof x !== "object") return false;
-  const v = x as Record<string, unknown>;
-  return (
-    typeof v.uid === "string" &&
-    typeof v.voucherId === "string" &&
-    typeof v.ditukarPada === "string" &&
-    (v.dipakaiPada === undefined || typeof v.dipakaiPada === "string")
-  );
+type VoucherMilikApi = {
+  user_voucher_id: number;
+  voucher_id: number;
+  redeemed_at: string;
+  used_at: string | null;
+  voucher: VoucherApi;
+};
+
+function voucherDariApi(v: VoucherApi): Voucher {
+  return {
+    id: String(v.voucher_id),
+    jenis: v.applies_to === "delivery_fee" ? "ongkir" : "potongan",
+    judul: v.name,
+    deskripsi: v.description ?? "",
+    biaya: v.points_cost ?? 0,
+    berlakuSampai: v.valid_until,
+    kuota: v.quota_left,
+    batasTercapai: v.limit_reached ?? false,
+    judulKupon: v.name,
+    syaratKupon: `Min. Belanja Rp ${formatRibuan(v.min_purchase)}`,
+  };
 }
 
-// Implementasi sementara: disimpan di HP.
-const voucherLokal: VoucherRepository = {
-  async ambil() {
-    try {
-      const raw = await AsyncStorage.getItem(KUNCI);
-      if (!raw) return [];
-      const parsed: unknown = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter(valid) : [];
-    } catch {
-      return [];
-    }
+function milikDariApi(m: VoucherMilikApi): VoucherMilik {
+  return {
+    uid: String(m.user_voucher_id),
+    voucherId: String(m.voucher_id),
+    ditukarPada: m.redeemed_at,
+    dipakaiPada: m.used_at ?? undefined,
+    voucher: voucherDariApi(m.voucher),
+  };
+}
+
+const voucherApi: VoucherRepository = {
+  async ambilKatalog() {
+    const res = await ambilJson<{ data: VoucherApi[] }>(
+      "/api/customer/vouchers",
+    );
+    return res.data.map(voucherDariApi);
   },
 
-  async simpan(daftar) {
-    await AsyncStorage.setItem(KUNCI, JSON.stringify(daftar));
+  async ambilMilik() {
+    const res = await ambilJson<{ data: VoucherMilikApi[] }>(
+      "/api/customer/vouchers/mine",
+    );
+    return res.data.map(milikDariApi);
+  },
+
+  async tukar(voucherId) {
+    const res = await kirimJson<{
+      data: VoucherMilikApi;
+      total_points: number;
+    }>(`/api/customer/vouchers/${voucherId}/redeem`);
+    return { milik: milikDariApi(res.data), totalPoin: res.total_points };
   },
 };
 
-// TODO (nanti): ganti ke repository yang memanggil API backend.
-export const voucherRepository: VoucherRepository = voucherLokal;
+export const voucherRepository: VoucherRepository = voucherApi;

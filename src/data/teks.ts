@@ -68,8 +68,7 @@ export const TEKS = {
     segera: { judul: "Segera hadir", pesan: "Fitur ini sedang disiapkan." },
     klaim: {
       judul: "Klaim Harian",
-      deskripsi: (mulai: string, selesai: string) =>
-        `Buka aplikasi setiap hari untuk kumpulkan bonus poin anda`,
+      deskripsi: "Buka aplikasi setiap hari untuk kumpulkan bonus poin anda",
       hari: (n: number) => `Hari ${n}`,
       tambahPoin: (n: number) => `+${n} Poin`,
       hariIni: "Hari Ini!",
@@ -99,7 +98,7 @@ export const TEKS = {
       siap: "Siap Klaim",
       menunggu: "Menunggu Subuh",
       terlewat: "Terlewat",
-      besok: "Besok Subuh",
+      besok: "Klaim Besok",
       terkunci: "Terkunci",
     },
   },
@@ -119,6 +118,7 @@ export const TEKS = {
     kuotaTersisa: (n: number) => `Kuota Tersisa: ${n}`,
     tombolTukar: (n: string) => `Tukar ${n} Pts`,
     habis: "Habis",
+    sudahTukar: "Sudah Ditukar",
     kosongKatalog: "Belum ada voucher yang bisa ditukar saat ini.",
     konfirmasi: {
       judul: "Tukar voucher?",
@@ -141,6 +141,15 @@ export const TEKS = {
       kedaluwarsa: {
         judul: "Voucher berakhir",
         pesan: "Voucher ini sudah tidak berlaku.",
+      },
+      habis: {
+        judul: "Kuota habis",
+        pesan: "Voucher ini sudah habis ditukar.",
+      },
+      batas: {
+        judul: "Batas penukaran tercapai",
+        pesan:
+          "Voucher ini sudah pernah kamu tukar sesuai batas per pelanggan.",
       },
       umum: { judul: "Gagal menukar", pesan: "Terjadi kesalahan, coba lagi." },
     },
