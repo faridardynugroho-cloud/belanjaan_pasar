@@ -1,46 +1,62 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { STATUS_POIN_AWAL } from "@/data/poin";
-import { StatusPoin } from "@/types/poin";
+import { ambilJson, kirimJson } from "@/services/api";
+import { StatusHari, StatusPoin } from "@/types/poin";
 
 /**
- * Kontrak akses data poin (pola sama dengan alamatrepository).
- * Saat backend siap: buat implementasi API, lalu ganti `poinRepository` di baris paling bawah.
- * Catatan: validasi klaim (satu kali per hari) nantinya harus dilakukan di server.
+ * Poin disimpan dan dihitung di server (per akun). Aturan klaim, siklus 7 hari,
+ * dan hari yang terlewat semuanya diputuskan backend.
  */
 export interface PoinRepository {
   ambil(): Promise<StatusPoin>;
-  simpan(status: StatusPoin): Promise<void>;
+  klaim(): Promise<StatusPoin>;
 }
 
-const KUNCI = "belanjaan_pasar:poin:v1";
+// Bentuk data dari backend (PoinService::status)
+type PoinApi = {
+  total_points: number;
+  today_day: number;
+  tomorrow_day: number;
+  phase: "bisa" | "sudah";
+  claimed_days: number;
+  last_claim_date: string | null;
+  days: {
+    day: number;
+    points: number;
+    note: string | null;
+    bonus: boolean;
+    date: string;
+    status: StatusHari;
+  }[];
+};
 
-function valid(x: unknown): x is StatusPoin {
-  if (!x || typeof x !== "object") return false;
-  const s = x as Record<string, unknown>;
-  return (
-    typeof s.total === "number" &&
-    typeof s.hariTerklaim === "number" &&
-    (typeof s.tanggalKlaimTerakhir === "string" || s.tanggalKlaimTerakhir === null)
-  );
+function dariApi(p: PoinApi): StatusPoin {
+  return {
+    total: p.total_points,
+    hariIni: p.today_day,
+    hariBesok: p.tomorrow_day,
+    fase: p.phase,
+    hariTerklaim: p.claimed_days,
+    tanggalKlaimTerakhir: p.last_claim_date,
+    hari: p.days.map((h) => ({
+      hari: h.day,
+      poin: h.points,
+      keterangan: h.note ?? undefined,
+      bonus: h.bonus,
+      tanggal: h.date,
+      status: h.status,
+    })),
+  };
 }
 
-// Implementasi sementara: disimpan di HP.
-const poinLokal: PoinRepository = {
+const poinApi: PoinRepository = {
   async ambil() {
-    try {
-      const raw = await AsyncStorage.getItem(KUNCI);
-      if (!raw) return STATUS_POIN_AWAL;
-      const parsed: unknown = JSON.parse(raw);
-      return valid(parsed) ? parsed : STATUS_POIN_AWAL;
-    } catch {
-      return STATUS_POIN_AWAL;
-    }
+    const res = await ambilJson<{ data: PoinApi }>("/api/customer/points");
+    return dariApi(res.data);
   },
 
-  async simpan(status) {
-    await AsyncStorage.setItem(KUNCI, JSON.stringify(status));
+  async klaim() {
+    const res = await kirimJson<{ data: PoinApi }>("/api/customer/points/claim");
+    return dariApi(res.data);
   },
 };
 
-// TODO (nanti): ganti ke repository yang memanggil API backend.
-export const poinRepository: PoinRepository = poinLokal;
+export const poinRepository: PoinRepository = poinApi;

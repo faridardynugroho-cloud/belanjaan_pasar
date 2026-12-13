@@ -24,7 +24,13 @@ const WARNA_TAG: Record<JenisVoucher, { bg: string; fg: string }> = {
 export default function KartuVoucher({ voucher, menukar, onTukar }: Props) {
   const tag = WARNA_TAG[voucher.jenis];
   const habis = voucher.kuota === 0;
-  const label = habis ? T.habis : T.tombolTukar(formatRibuan(voucher.biaya));
+  const batas = voucher.batasTercapai === true;
+  const mati = habis || batas;
+  const label = habis
+    ? T.habis
+    : batas
+      ? T.sudahTukar
+      : T.tombolTukar(formatRibuan(voucher.biaya));
   const info = T.berlaku(formatTanggal(voucher.berlakuSampai));
 
   return (
@@ -38,9 +44,13 @@ export default function KartuVoucher({ voucher, menukar, onTukar }: Props) {
 
       <View style={styles.barisTag}>
         <View style={[styles.tag, { backgroundColor: tag.bg }]}>
-          <Text style={[styles.tagTeks, { color: tag.fg }]}>{T.jenis[voucher.jenis]}</Text>
+          <Text style={[styles.tagTeks, { color: tag.fg }]}>
+            {T.jenis[voucher.jenis]}
+          </Text>
         </View>
-        <Text style={styles.kuota}>{T.kuotaTersisa(voucher.kuota)}</Text>
+        {voucher.kuota !== null ? (
+          <Text style={styles.kuota}>{T.kuotaTersisa(voucher.kuota)}</Text>
+        ) : null}
       </View>
 
       <Text style={styles.judul}>{voucher.judul}</Text>
@@ -59,9 +69,9 @@ export default function KartuVoucher({ voucher, menukar, onTukar }: Props) {
           label={label}
           size="md"
           onPress={onTukar}
-          disabled={habis}
+          disabled={mati}
           loading={menukar}
-          style={[styles.tombol, habis && styles.tombolMati]}
+          style={[styles.tombol, mati && styles.tombolMati]}
         />
       </View>
     </View>
@@ -96,17 +106,45 @@ const styles = StyleSheet.create({
   },
   pitaTeks: { fontSize: 11, fontWeight: "700", color: colors.brown },
 
-  barisTag: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 24 },
+  barisTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 24,
+  },
   tag: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   tagTeks: { fontSize: 11, fontWeight: "700" },
-  kuota: { marginLeft: "auto", fontSize: 11, fontWeight: "700", color: colors.dark },
+  kuota: {
+    marginLeft: "auto",
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.dark,
+  },
 
-  judul: { fontSize: 18, lineHeight: 24, fontWeight: "800", color: colors.text, marginTop: 10 },
-  deskripsi: { fontSize: 12.5, lineHeight: 18, color: colors.textSoft, marginTop: 6, paddingRight: 24 },
+  judul: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: "800",
+    color: colors.text,
+    marginTop: 10,
+  },
+  deskripsi: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: colors.textSoft,
+    marginTop: 6,
+    paddingRight: 24,
+  },
 
   pemisah: { marginTop: 14 },
 
-  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, marginTop: 12 },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    marginTop: 12,
+  },
   footerKiri: { flex: 1, gap: 2 },
   info: { fontSize: 11, color: colors.muted },
   tombol: { paddingHorizontal: 18, minWidth: 124, borderRadius: 24 },

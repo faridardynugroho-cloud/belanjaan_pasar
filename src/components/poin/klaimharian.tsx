@@ -2,64 +2,53 @@ import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing } from "@/theme";
 import { TEKS } from "@/data/teks";
-import { HADIAH_HARIAN, JENDELA_KLAIM } from "@/data/poin";
-import { RingkasanKlaim } from "@/types/poin";
-import { statusHari } from "@/utils/poin";
+import { StatusPoin } from "@/types/poin";
 import Button from "@/components/ui/button";
 import HariKlaim from "@/components/poin/hariklaim";
 
 type Props = {
-  ringkasan: RingkasanKlaim;
+  status: StatusPoin;
+  menitBerikutnya: number | null; // terisi hanya saat hari ini sudah diklaim
   mengklaim: boolean;
   onKlaim: () => void;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const jam = (menit: number) => `${pad(Math.floor(menit / 60))}.${pad(menit % 60)}`;
 const durasi = (menit: number) => `${pad(Math.floor(menit / 60))} jam ${pad(menit % 60)} mnt`;
 
 const T = TEKS.poin.klaim;
 
-export default function KlaimHarian({ ringkasan, mengklaim, onKlaim }: Props) {
-  const { fase, hitungMundur } = ringkasan;
-
-  const labelTombol =
-    fase === "bisa"
-      ? T.tombol.bisa
-      : fase === "sudah"
-        ? T.tombol.sudah
-        : fase === "sebelum"
-          ? T.tombol.sebelum(jam(JENDELA_KLAIM.mulai))
-          : T.tombol.terlewat;
+export default function KlaimHarian({ status, menitBerikutnya, mengklaim, onKlaim }: Props) {
+  const bisa = status.fase === "bisa";
 
   return (
     <View style={styles.card}>
       <Text style={styles.judul}>{T.judul}</Text>
-      <Text style={styles.deskripsi}>
-        {T.deskripsi(jam(JENDELA_KLAIM.mulai), jam(JENDELA_KLAIM.selesai))}
-      </Text>
+      <Text style={styles.deskripsi}>{T.deskripsi}</Text>
 
       <View style={styles.grid}>
-        {HADIAH_HARIAN.map((h) => (
-          <HariKlaim key={h.hari} item={h} status={statusHari(h.hari, ringkasan)} />
+        {status.hari.map((h) => (
+          <HariKlaim key={h.hari} item={h} status={h.status} />
         ))}
       </View>
 
       <Button
-        label={labelTombol}
+        label={bisa ? T.tombol.bisa : T.tombol.sudah}
         onPress={onKlaim}
-        disabled={fase !== "bisa"}
+        disabled={!bisa}
         loading={mengklaim}
         style={styles.tombol}
       />
 
-      <View style={styles.hitung}>
-        <Ionicons name="hourglass" size={14} color={colors.dangerDark} />
-        <Text style={styles.hitungLabel}>
-          {TEKS.poin.klaim.hitungMundur[hitungMundur.jenis]}{" "}
-          <Text style={styles.hitungNilai}>{durasi(hitungMundur.menit)}</Text>
-        </Text>
-      </View>
+      {menitBerikutnya !== null ? (
+        <View style={styles.hitung}>
+          <Ionicons name="hourglass" size={14} color={colors.dangerDark} />
+          <Text style={styles.hitungLabel}>
+            {T.hitungMundur.berikutnya}{" "}
+            <Text style={styles.hitungNilai}>{durasi(menitBerikutnya)}</Text>
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

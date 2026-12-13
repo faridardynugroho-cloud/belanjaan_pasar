@@ -1,31 +1,28 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ambilJson, hapusJson, ubahJson } from "@/services/api";
 
+/**
+ * Favorit disimpan di server per akun. Kuncinya product_id (bukan market_product_id),
+ * jadi favorit tetap ada walau pelanggan pindah pasar. PUT dan DELETE bersifat idempotent.
+ */
 export interface FavoritRepository {
-  ambilSemua(): Promise<string[]>;
-  simpan(ids: string[]): Promise<string[]>;
+  ambilSemua(): Promise<number[]>;
+  tambah(idProduk: number): Promise<void>;
+  hapus(idProduk: number): Promise<void>;
 }
 
-const KUNCI = "belanjaan_pasar:favorit:v1";
-
-const favoritLokal: FavoritRepository = {
+const favoritApi: FavoritRepository = {
   async ambilSemua() {
-    try {
-      const raw = await AsyncStorage.getItem(KUNCI);
-      if (!raw) return [];
-      const parsed: unknown = JSON.parse(raw);
-      return Array.isArray(parsed)
-        ? parsed.filter((id): id is string => typeof id === "string")
-        : [];
-    } catch {
-      return [];
-    }
+    const res = await ambilJson<{ data: number[] }>("/api/customer/favorites");
+    return res.data;
   },
 
-  async simpan(ids) {
-    const unik = [...new Set(ids)];
-    await AsyncStorage.setItem(KUNCI, JSON.stringify(unik));
-    return unik;
+  async tambah(idProduk) {
+    await ubahJson(`/api/customer/favorites/${idProduk}`);
+  },
+
+  async hapus(idProduk) {
+    await hapusJson(`/api/customer/favorites/${idProduk}`);
   },
 };
 
-export const favoritRepository: FavoritRepository = favoritLokal;
+export const favoritRepository: FavoritRepository = favoritApi;

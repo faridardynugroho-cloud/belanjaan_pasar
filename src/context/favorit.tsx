@@ -1,12 +1,22 @@
-import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useKatalog } from "@/context/katalog";
+import { useSesi } from "@/context/sesi";
 import { favoritRepository } from "@/services/favoritrepository";
+import { katalogStore } from "@/services/katalogstore";
 import { cariProduk } from "@/utils/produk";
 import { colors, radius, spacing } from "@/theme";
 
 type FavoritContextValue = {
-  ids: string[];
+  ids: string[]; // id produk di katalog (market_product_id) yang difavoritkan
   jumlah: number;
   memuat: boolean;
   isFavorit: (produkId: string) => boolean;
@@ -17,7 +27,9 @@ type FavoritContextValue = {
 const FavoritContext = createContext<FavoritContextValue | null>(null);
 
 export function FavoritProvider({ children }: { children: ReactNode }) {
-  const [ids, setIds] = useState<string[]>([]);
+  const { masuk, memuat: sesiMemuat } = useSesi();
+  const { semua } = useKatalog(); // dipakai sebagai pemicu render ulang saat katalog berubah
+  const [idProduk, setIdProduk] = useState<number[]>([]); // product_id dari server, terbaru dulu
   const [memuat, setMemuat] = useState(true);
   const [pesanToast, setPesanToast] = useState<string | null>(null);
 
@@ -27,70 +39,107 @@ export function FavoritProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [pesanToast]);
 
+  // Favorit milik akun: dimuat saat sesi aktif, dikosongkan saat keluar
   useEffect(() => {
+    if (sesiMemuat) return;
+    if (!masuk) {
+      setIdProduk([]);
+      setMemuat(false);
+      return;
+    }
     let aktif = true;
-    favoritRepository.ambilSemua()
+    setMemuat(true);
+    favoritRepository
+      .ambilSemua()
       .then((data) => {
-        if (aktif) setIds(data);
+        if (aktif) setIdProduk(data);
       })
+      .catch(() => {})
       .finally(() => {
         if (aktif) setMemuat(false);
       });
     return () => {
       aktif = false;
     };
-  }, []);
+  }, [sesiMemuat, masuk]);
+
+  // product_id -> id produk di katalog (hanya produk yang sedang dimuat app)
+  const petaId = useMemo(
+    () =>
+      new Map(
+        katalogStore
+          .semua()
+          .flatMap((p) =>
+            p.idProduk !== undefined ? [[p.idProduk, p.id] as const] : [],
+          ),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [semua],
+  );
+
+  const ids = useMemo(
+    () =>
+      idProduk.flatMap((x) => (petaId.has(x) ? [petaId.get(x) as string] : [])),
+    [idProduk, petaId],
+  );
+
+  const idProdukDari = (produkId: string) =>
+    katalogStore.ambil(produkId)?.idProduk;
+
+  const isFavorit = (produkId: string) => {
+    const x = idProdukDari(produkId);
+    return x !== undefined && idProduk.includes(x);
+  };
+
+  // Optimistis: tampilan berubah dulu, dikembalikan bila server menolak
+  const ubah = async (produkId: string, jadiFavorit: boolean) => {
+    const x = idProdukDari(produkId);
+    if (x === undefined)
+      throw new Error("Produk belum dikenali, coba muat ulang.");
+
+    const sebelumnya = idProduk;
+    setIdProduk(
+      jadiFavorit
+        ? [x, ...idProduk.filter((i) => i !== x)]
+        : idProduk.filter((i) => i !== x),
+    );
+    try {
+      if (jadiFavorit) await favoritRepository.tambah(x);
+      else await favoritRepository.hapus(x);
+    } catch (error) {
+      setIdProduk(sebelumnya);
+      throw error;
+    }
+  };
 
   const toggle = async (produkId: string) => {
-    const sudahFavorit = ids.includes(produkId);
-    const berikutnya = sudahFavorit
-      ? ids.filter((id) => id !== produkId)
-      : [...ids, produkId];
+    const jadiFavorit = !isFavorit(produkId);
+    await ubah(produkId, jadiFavorit);
 
-    setIds(berikutnya);
-    try {
-      await favoritRepository.simpan(berikutnya);
-
-      const namaProduk = cariProduk(produkId)?.nama ?? "produk ini";
-      const pesan = sudahFavorit
-        ? `${namaProduk} dihapus dari favorit`
-        : `Anda memasukkan ${namaProduk} ke favorit`;
-
-      setPesanToast(pesan);
-    } catch (error) {
-      setIds(ids);
-      throw error;
-    }
+    const namaProduk = cariProduk(produkId)?.nama ?? "produk ini";
+    setPesanToast(
+      jadiFavorit
+        ? `Anda memasukkan ${namaProduk} ke favorit`
+        : `${namaProduk} dihapus dari favorit`,
+    );
   };
 
-  const hapus = async (produkId: string) => {
-    const berikutnya = ids.filter((id) => id !== produkId);
-    setIds(berikutnya);
-    try {
-      await favoritRepository.simpan(berikutnya);
-    } catch (error) {
-      setIds(ids);
-      throw error;
-    }
-  };
+  const hapus = (produkId: string) => ubah(produkId, false);
 
   return (
     <FavoritContext.Provider
-      value={{
-        ids,
-        jumlah: ids.length,
-        memuat,
-        isFavorit: (produkId) => ids.includes(produkId),
-        toggle,
-        hapus,
-      }}
+      value={{ ids, jumlah: ids.length, memuat, isFavorit, toggle, hapus }}
     >
       <View style={styles.root}>
         {children}
         {pesanToast ? (
           <View pointerEvents="none" style={styles.toastWrap}>
             <View style={styles.toast}>
-              <Ionicons name="checkmark-circle" size={22} color={colors.primary} />
+              <Ionicons
+                name="checkmark-circle"
+                size={22}
+                color={colors.primary}
+              />
               <Text style={styles.toastText}>{pesanToast}</Text>
             </View>
           </View>
@@ -102,10 +151,10 @@ export function FavoritProvider({ children }: { children: ReactNode }) {
 
 export function useFavorit() {
   const ctx = useContext(FavoritContext);
-  if (!ctx) throw new Error("useFavorit harus dipakai di dalam FavoritProvider");
+  if (!ctx)
+    throw new Error("useFavorit harus dipakai di dalam FavoritProvider");
   return ctx;
 }
-
 
 const styles = StyleSheet.create({
   root: {

@@ -8,6 +8,7 @@ import type { Produk } from "@/types/produk";
 
 // Produk dari API = Produk + info tambahan yang belum punya tempat di tipe Produk.
 export type ProdukKatalog = Produk & {
+  idProduk?: number;
   idPasar: number;
   idKategori: number;
   namaKategori: string;
@@ -58,7 +59,8 @@ export function petaProduk(api: ProdukApi): ProdukKatalog {
     stok: angka(api.stock) ?? 0,
     tag: adaPromo ? [kategori, "promo"] : [kategori],
     beratBersihGram: berat !== undefined && berat > 0 ? berat : undefined,
-
+    
+    idProduk: api.product_id,
     idPasar: api.market.market_id,
     idKategori: api.category.category_id,
     namaKategori: api.category.name,

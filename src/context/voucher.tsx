@@ -1,74 +1,112 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { KATALOG_VOUCHER } from "@/data/voucher";
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { usePoin } from "@/context/poin";
+import { useSesi } from "@/context/sesi";
+import { ApiError } from "@/services/api";
 import { voucherRepository as repo } from "@/services/voucherrepository";
-import { HasilTukar, VoucherMilik } from "@/types/voucher";
-import { sudahKedaluwarsa } from "@/utils/voucher";
+import { HasilTukar, Voucher, VoucherMilik } from "@/types/voucher";
 
 type VoucherContextValue = {
-  milik: VoucherMilik[];     // terbaru di atas
+  katalog: Voucher[]; // voucher yang bisa ditukar dengan poin
+  milik: VoucherMilik[]; // terbaru di atas
   memuat: boolean;
-  // Menukar poin dengan voucher. Melempar error kalau gagal menyimpan.
+  // Menukar poin dengan voucher. Melempar error kalau gagal terhubung.
   tukar: (voucherId: string) => Promise<HasilTukar>;
+  muatUlang: () => Promise<void>;
 };
 
 const VoucherContext = createContext<VoucherContextValue | null>(null);
 
-function buatUid(): string {
-  return `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 export function VoucherProvider({ children }: { children: ReactNode }) {
   const poin = usePoin();
+  const { masuk, memuat: sesiMemuat } = useSesi();
+  const [katalog, setKatalog] = useState<Voucher[]>([]);
   const [milik, setMilik] = useState<VoucherMilik[]>([]);
   const [memuat, setMemuat] = useState(true);
 
+  const muatKatalog = useCallback(async () => {
+    setKatalog(await repo.ambilKatalog());
+  }, []);
+
+  // Voucher milik akun: dimuat saat sesi aktif, dikosongkan saat keluar
   useEffect(() => {
+    if (sesiMemuat) return;
+    if (!masuk) {
+      setKatalog([]);
+      setMilik([]);
+      setMemuat(false);
+      return;
+    }
     let aktif = true;
-    (async () => {
-      try {
-        const tersimpan = await repo.ambil();
-        if (aktif) setMilik(tersimpan);
-      } finally {
+    setMemuat(true);
+    Promise.all([repo.ambilKatalog(), repo.ambilMilik()])
+      .then(([k, m]) => {
+        if (!aktif) return;
+        setKatalog(k);
+        setMilik(m);
+      })
+      .catch(() => {})
+      .finally(() => {
         if (aktif) setMemuat(false);
-      }
-    })();
+      });
     return () => {
       aktif = false;
     };
+  }, [sesiMemuat, masuk]);
+
+  const muatUlang = useCallback(async () => {
+    const [k, m] = await Promise.all([repo.ambilKatalog(), repo.ambilMilik()]);
+    setKatalog(k);
+    setMilik(m);
   }, []);
 
   const tukar = async (voucherId: string): Promise<HasilTukar> => {
-    const voucher = KATALOG_VOUCHER.find((v) => v.id === voucherId);
-    if (!voucher) return "tidakAda";
-    if (sudahKedaluwarsa(voucher)) return "kedaluwarsa";
-    if (poin.total < voucher.biaya) return "poinKurang";
-
-    const baru: VoucherMilik = {
-      uid: buatUid(),
-      voucherId,
-      ditukarPada: new Date().toISOString(),
-    };
-    const daftarBaru = [baru, ...milik];
-
-    // Simpan voucher dulu, baru kurangi poin. Kalau poin gagal dikurangi, voucher dibatalkan.
-    await repo.simpan(daftarBaru);
     try {
-      const ok = await poin.gunakan(voucher.biaya);
-      if (!ok) throw new Error("poin tidak cukup");
-    } catch (e) {
-      await repo.simpan(milik).catch(() => {});
-      throw e;
+      const hasil = await repo.tukar(voucherId);
+      poin.setTotal(hasil.totalPoin);
+      setMilik((lama) => [hasil.milik, ...lama]);
+      void muatKatalog().catch(() => {}); // sisa kuota berubah
+      return "berhasil";
+    } catch (error) {
+      if (error instanceof ApiError) {
+        switch (error.kode) {
+          case "POINTS_INSUFFICIENT":
+            void poin.muatUlang().catch(() => {});
+            return "poinKurang";
+          case "VOUCHER_EXPIRED":
+            return "kedaluwarsa";
+          case "VOUCHER_SOLD_OUT":
+            void muatKatalog().catch(() => {});
+            return "habis";
+          case "VOUCHER_LIMIT_REACHED":
+            void muatKatalog().catch(() => {});
+            return "batas";
+          case "VOUCHER_NOT_FOUND":
+            return "tidakAda";
+        }
+      }
+      throw error;
     }
-    setMilik(daftarBaru);
-    return "berhasil";
   };
 
-  return <VoucherContext.Provider value={{ milik, memuat, tukar }}>{children}</VoucherContext.Provider>;
+  return (
+    <VoucherContext.Provider
+      value={{ katalog, milik, memuat, tukar, muatUlang }}
+    >
+      {children}
+    </VoucherContext.Provider>
+  );
 }
 
 export function useVoucher() {
   const ctx = useContext(VoucherContext);
-  if (!ctx) throw new Error("useVoucher harus dipakai di dalam VoucherProvider");
+  if (!ctx)
+    throw new Error("useVoucher harus dipakai di dalam VoucherProvider");
   return ctx;
 }
