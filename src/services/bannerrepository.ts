@@ -23,7 +23,7 @@ export async function muatBanner(
   sinyal?: AbortSignal,
 ): Promise<Banner[]> {
   const respons = await ambilJson<{ data: BannerApi[] }>(
-    "/api/catalog/banners",
+    "/api/customer/catalog/banners",
     { market_id: pasarId },
     sinyal,
   );

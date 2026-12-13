@@ -1,3 +1,4 @@
+import "@/lib/kunciklik";
 import { Stack } from "expo-router";
 import { PopupHost } from "@/components/ui/popup";
 import { AlamatProvider } from "@/context/alamat";

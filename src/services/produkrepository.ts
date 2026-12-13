@@ -1,19 +1,19 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_URL, ApiError, ambilJson } from "@/services/api";
 import {
-  petaDetail,
-  petaHalaman,
-  petaKategori,
-  type ChipKategori,
-  type PasarKatalog,
-  type ProdukKatalog,
+    petaDetail,
+    petaHalaman,
+    petaKategori,
+    type ChipKategori,
+    type PasarKatalog,
+    type ProdukKatalog,
 } from "@/services/katalogmapper";
 import type { Koordinat } from "@/services/lokasi";
 import type {
-  DaftarKategoriApi,
-  DetailProdukApi,
-  HalamanProdukApi,
+    DaftarKategoriApi,
+    DetailProdukApi,
+    HalamanProdukApi,
 } from "@/types/katalogapi";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
  * Akses katalog produk dari backend (pola sama dengan repository lain).
@@ -47,7 +47,7 @@ async function muatSemuaHalaman(lokasi: LokasiKatalog, sinyal?: AbortSignal) {
 
   for (let halaman = 1; halaman <= MAKS_HALAMAN; halaman++) {
     const respons = await ambilJson<HalamanProdukApi>(
-      "/api/catalog/products",
+      "/api/customer/catalog/products",
       {
         latitude: lokasi.latitude,
         longitude: lokasi.longitude,
@@ -71,7 +71,7 @@ async function muatKategori(
   sinyal?: AbortSignal,
 ): Promise<ChipKategori[]> {
   const respons = await ambilJson<DaftarKategoriApi>(
-    "/api/catalog/categories",
+    "/api/customer/catalog/categories",
     {
       latitude: lokasi.latitude,
       longitude: lokasi.longitude,
@@ -121,8 +121,13 @@ async function denganPasarCadangan<T>(
   try {
     return await jalankan(lokasi);
   } catch (error) {
-    if (lokasi.pasarId === undefined && error instanceof ApiError && error.kode === "MARKET_CHOICE_REQUIRED") {
-      const pasar = (error.data as { markets?: { market_id: number }[] } | null)?.markets?.[0];
+    if (
+      lokasi.pasarId === undefined &&
+      error instanceof ApiError &&
+      error.kode === "MARKET_CHOICE_REQUIRED"
+    ) {
+      const pasar = (error.data as { markets?: { market_id: number }[] } | null)
+        ?.markets?.[0];
       if (pasar) return jalankan({ ...lokasi, pasarId: pasar.market_id });
     }
     throw error;
@@ -130,7 +135,7 @@ async function denganPasarCadangan<T>(
 }
 
 export const apiProdukRepository: ProdukRepository = {
-    async muatKatalog(lokasi, sinyal) {
+  async muatKatalog(lokasi, sinyal) {
     return denganPasarCadangan(lokasi, async (l) => {
       const [{ produk, pasar }, kategoriApi] = await Promise.all([
         muatSemuaHalaman(l, sinyal),
@@ -146,7 +151,7 @@ export const apiProdukRepository: ProdukRepository = {
 
   async muatDetail(id, sinyal) {
     const respons = await ambilJson<DetailProdukApi>(
-      `/api/catalog/products/${encodeURIComponent(id)}`,
+      `/api/customer/catalog/products/${encodeURIComponent(id)}`,
       undefined,
       sinyal,
     );

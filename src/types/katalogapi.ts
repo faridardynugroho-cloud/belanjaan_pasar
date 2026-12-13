@@ -29,23 +29,33 @@ export type ProdukApi = {
   rating_avg: number;
   rating_count: number;
   stock: number;
-  // Hanya ada di GET /catalog/products/{id}
+  // Hanya ada di GET / customer/catalog/products/{id}
   description?: string | null;
   discount_ends_at?: string | null;
 };
 
 export type PasarTerdekatApi = PasarApi & { distance_km: number };
 
-// GET /api/catalog/products?latitude=..&longitude=..
+// GET /api/ customer/catalog/products?latitude=..&longitude=..
 export type HalamanProdukApi = {
   data: ProdukApi[];
-  links: { first: string | null; last: string | null; prev: string | null; next: string | null };
-  meta: { current_page: number; last_page: number; per_page: number; total: number };
+  links: {
+    first: string | null;
+    last: string | null;
+    prev: string | null;
+    next: string | null;
+  };
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
   market: PasarTerdekatApi;
 };
 
-// GET /api/catalog/products/{marketProduct}
+// GET /api/ customer/catalog/products/{marketProduct}
 export type DetailProdukApi = { data: ProdukApi };
 
-// GET /api/catalog/categories
+// GET /api/ customer/catalog/categories
 export type DaftarKategoriApi = { data: KategoriApi[] };
