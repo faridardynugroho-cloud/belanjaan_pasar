@@ -1,56 +1,80 @@
-# Welcome to your Expo app 👋
+# BelanjaanPasar — Aplikasi Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikasi customer untuk berbelanja dari pasar tradisional terdekat dan memakai layanan titip belanja **Ngebelanjain**.
 
-## Get started
+Backend: [faridardynugroho-cloud/belanjaan_pasar_backend](https://github.com/faridardynugroho-cloud/belanjaan_pasar_backend)
 
-1. Install dependencies
+## Peran Saya
 
-   ```bash
-   npm install
-   ```
+**[FullStack Developer]**
 
-2. Start the app
+- **Frontend & Backend Integration**: Mengintegrasikan frontend dengan backend melalui RESTful API serta mengganti penggunaan data dummy dengan data aktual dari server.
 
-   ```bash
-   npx expo start
-   ```
+- **UI/Logic Synchronization**: Menyesuaikan tampilan dan alur interaksi antarmuka agar selaras dengan logika bisnis dan fungsionalitas aplikasi.
 
-In the output, you'll find options to open the app in a
+- **UI Enhancement**: Meningkatkan kualitas visual antarmuka melalui penyempurnaan warna, tata letak, konsistensi komponen, serta transisi animasi agar aplikasi terasa lebih dinamis dan responsif.
+[ISI: peran dan bagian yang dikerjakan]
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Alur Pengguna
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+1. Customer mengecek apakah lokasinya terjangkau pasar.
+2. Mendaftar dan memverifikasi akun dengan OTP.
+3. Melengkapi alamat lewat pinpoint peta.
+4. Menjelajahi katalog sesuai pasar terpilih.
 
-## Get a fresh project
+## Status Fitur
 
-When you're ready, run:
+| Fitur | Status |
+|---|---|
+| Autentikasi (OTP, Google, lupa password) | Terintegrasi |
+| Lokasi, pemilihan pasar, alamat | Terintegrasi |
+| Banner, katalog, favorit | Terintegrasi |
+| Poin dan voucher | Terintegrasi |
+| Keranjang, checkout, pembayaran, pesanan | Antarmuka tersedia, integrasi menyusul |
+| Ngebelanjain dan penilaian | Antarmuka tersedia, integrasi menyusul |
 
-```bash
-npm run reset-project
+## Teknologi
+
+- Expo 58 dan React Native 0.88
+- TypeScript
+- Expo Router
+- Mapbox
+- Google Sign-In
+- AsyncStorage
+
+## Struktur Kode
+
+```
+src/
+├── app/         halaman dan navigasi
+├── components/  komponen antarmuka
+├── context/     state global
+├── services/    akses API dan repository
+├── types/       tipe data
+└── utils/       fungsi bantu
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Akses data dipisahkan ke `services/`, sehingga halaman tidak bergantung langsung pada sumber datanya.
 
-### Other setup steps
+## Tampilan
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+<img src="docs/screenshots/welcom.jpeg" width="220"> <img src="docs/screenshots/pesanan.jpeg" width="220"> <img src="docs/screenshots/ngebelanjain.jpeg" width="220">
 
-## Learn more
 
-To learn more about developing your project with Expo, look at the following resources:
+## Menjalankan Project
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+git clone https://github.com/pafycopy/belanjaan_pasar.git
+cd belanjaan_pasar
+npm install
+cp .env.example .env
+npx expo run:android
+```
 
-## Join the community
+```env
+EXPO_PUBLIC_API_URL=http://10.0.2.2:8000
+EXPO_PUBLIC_MAPBOX_TOKEN=
+EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=
+```
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Aplikasi memakai modul native sehingga tidak dapat dijalankan melalui Expo Go.
